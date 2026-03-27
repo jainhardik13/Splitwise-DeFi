@@ -1,0 +1,1372 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Splitwise DeFi - On-Chain Expense Settlement</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/5.7.2/ethers.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #0a0e27;
+            --bg-secondary: #1a1f3a;
+            --bg-card: #252b48;
+            --bg-hover: #2d3454;
+            --text-primary: #ffffff;
+            --text-secondary: #a0aec0;
+            --accent-primary: #667eea;
+            --accent-secondary: #764ba2;
+            --success: #48bb78;
+            --danger: #f56565;
+            --warning: #ed8936;
+            --border: #3d4466;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            overflow-x: hidden;
+        }
+
+        .app-container {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* Sidebar Navigation */
+        .sidebar {
+            width: 260px;
+            background: var(--bg-secondary);
+            border-right: 1px solid var(--border);
+            padding: 2rem 0;
+            position: fixed;
+            height: 100vh;
+            overflow-y: auto;
+        }
+
+        .logo {
+            padding: 0 2rem 2rem;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 2rem;
+        }
+
+        .logo h1 {
+            font-size: 1.5rem;
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 700;
+        }
+
+        .logo p {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-top: 0.5rem;
+        }
+
+        .nav-menu {
+            list-style: none;
+            padding: 0 1rem;
+        }
+
+        .nav-item {
+            margin-bottom: 0.5rem;
+        }
+
+        .nav-link {
+            display: flex;
+            align-items: center;
+            padding: 0.875rem 1rem;
+            color: var(--text-secondary);
+            text-decoration: none;
+            border-radius: 8px;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+
+        .nav-link:hover {
+            background: var(--bg-hover);
+            color: var(--text-primary);
+        }
+
+        .nav-link.active {
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            color: white;
+            font-weight: 600;
+        }
+
+        .nav-icon {
+            margin-right: 0.75rem;
+            font-size: 1.25rem;
+        }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            margin-left: 260px;
+        }
+
+        /* Top Bar */
+        .top-bar {
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .wallet-info {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .balance-badge {
+            background: var(--bg-card);
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            border: 1px solid var(--border);
+        }
+
+        .wallet-address {
+            background: var(--bg-card);
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 0.875rem;
+            border: 1px solid var(--border);
+        }
+
+        .connect-btn {
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .connect-btn:hover {
+            transform: translateY(-2px);
+        }
+
+        /* Page Container */
+        .page {
+            display: none;
+            padding: 2rem;
+            animation: fadeIn 0.3s;
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .page-header {
+            margin-bottom: 2rem;
+        }
+
+        .page-title {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+
+        .page-subtitle {
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+        }
+
+        /* Cards */
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            transition: transform 0.2s;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .card-title {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .card-value {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+
+        .card-value.success {
+            color: var(--success);
+        }
+
+        .card-value.danger {
+            color: var(--danger);
+        }
+
+        .card-change {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+
+        /* Form */
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            font-size: 0.875rem;
+        }
+
+        .form-input {
+            width: 100%;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            padding: 0.875rem;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.2s;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: var(--accent-primary);
+        }
+
+        .form-input::placeholder {
+            color: var(--text-secondary);
+        }
+
+        .btn {
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s;
+            font-size: 1rem;
+        }
+
+        .btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+        }
+
+        .btn-danger {
+            background: var(--danger);
+        }
+
+        .btn-success {
+            background: var(--success);
+        }
+
+        /* List Items */
+        .list {
+            list-style: none;
+        }
+
+        .list-item {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1.25rem;
+            margin-bottom: 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .list-item-content {
+            flex: 1;
+        }
+
+        .list-item-title {
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+
+        .list-item-subtitle {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+
+        .list-item-amount {
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin-right: 1rem;
+        }
+
+        /* Participant Manager */
+        .participant-list {
+            margin-top: 1rem;
+        }
+
+        .participant-item {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            padding: 0.75rem 1rem;
+            border-radius: 6px;
+            margin-bottom: 0.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .participant-address {
+            font-family: monospace;
+            font-size: 0.875rem;
+        }
+
+        .remove-btn {
+            background: var(--danger);
+            color: white;
+            border: none;
+            padding: 0.25rem 0.75rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            cursor: pointer;
+        }
+
+        /* Toast Notifications */
+        .toast-container {
+            position: fixed;
+            top: 2rem;
+            right: 2rem;
+            z-index: 1000;
+        }
+
+        .toast {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1rem 1.5rem;
+            margin-bottom: 1rem;
+            min-width: 300px;
+            animation: slideIn 0.3s;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .toast.success {
+            border-left: 4px solid var(--success);
+        }
+
+        .toast.error {
+            border-left: 4px solid var(--danger);
+        }
+
+        .toast.warning {
+            border-left: 4px solid var(--warning);
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 999;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 2rem;
+            max-width: 500px;
+            width: 90%;
+            animation: modalIn 0.3s;
+        }
+
+        @keyframes modalIn {
+            from {
+                transform: scale(0.9);
+                opacity: 0;
+            }
+
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .modal-header {
+            margin-bottom: 1.5rem;
+        }
+
+        .modal-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+
+        .modal-footer {
+            margin-top: 1.5rem;
+            display: flex;
+            gap: 1rem;
+            justify-content: flex-end;
+        }
+
+        /* Loading */
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid var(--border);
+            border-radius: 50%;
+            border-top-color: var(--accent-primary);
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 3rem;
+            color: var(--text-secondary);
+        }
+
+        .empty-state-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            opacity: 0.5;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .badge.success {
+            background: var(--success);
+            color: white;
+        }
+
+        .badge.danger {
+            background: var(--danger);
+            color: white;
+        }
+
+        .badge.warning {
+            background: var(--warning);
+            color: white;
+        }
+
+        .tx-hash {
+            font-family: monospace;
+            font-size: 0.75rem;
+            color: var(--accent-primary);
+            word-break: break-all;
+        }
+
+        .section {
+            margin-bottom: 2rem;
+        }
+
+        .section-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="toast-container" id="toastContainer"></div>
+
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo">
+                <h1>Splitwise DeFi</h1>
+                <p>On-Chain Expense Settlement</p>
+            </div>
+            <nav>
+                <ul class="nav-menu">
+                    <li class="nav-item">
+                        <a class="nav-link active" href="#dashboard" data-page="dashboard">
+                            <span class="nav-icon">📊</span>
+                            Dashboard
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#add-expense" data-page="add-expense">
+                            <span class="nav-icon">➕</span>
+                            Add Expense
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#debts" data-page="debts">
+                            <span class="nav-icon">💸</span>
+                            My Debts
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#activity" data-page="activity">
+                            <span class="nav-icon">📜</span>
+                            Activity
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#profile" data-page="profile">
+                            <span class="nav-icon">👤</span>
+                            Profile
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Top Bar -->
+            <div class="top-bar">
+                <div class="wallet-info" id="walletInfo">
+                    <button class="connect-btn" id="connectBtn">Connect Wallet</button>
+                </div>
+            </div>
+
+            <!-- Dashboard Page -->
+            <div class="page active" id="dashboard">
+                <div class="page-header">
+                    <h1 class="page-title">Dashboard</h1>
+                    <p class="page-subtitle">Overview of your expenses and debts</p>
+                </div>
+
+                <div class="card-grid">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">Total You Owe</span>
+                        </div>
+                        <div class="card-value danger" id="totalOwed">0 ETH</div>
+                        <div class="card-change">Outstanding debts</div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">Total Owed to You</span>
+                        </div>
+                        <div class="card-value success" id="totalCredit">0 ETH</div>
+                        <div class="card-change">Pending credits</div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">Active Debts</span>
+                        </div>
+                        <div class="card-value" id="activeDebts">0</div>
+                        <div class="card-change">People you owe</div>
+                    </div>
+                </div>
+
+                <div class="section">
+                    <h2 class="section-title">Recent Activity</h2>
+                    <ul class="list" id="recentActivity">
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📭</div>
+                            <p>No recent activity</p>
+                        </div>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Add Expense Page -->
+            <div class="page" id="add-expense">
+                <div class="page-header">
+                    <h1 class="page-title">Add Expense</h1>
+                    <p class="page-subtitle">Create a new expense to split with friends</p>
+                </div>
+
+                <div class="card" style="max-width: 600px;">
+                    <form id="expenseForm">
+                        <div class="form-group">
+                            <label class="form-label">Description</label>
+                            <input type="text" class="form-input" id="expenseDescription"
+                                placeholder="e.g., Dinner at restaurant" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Amount (ETH)</label>
+                            <input type="number" step="0.000001" class="form-input" id="expenseAmount"
+                                placeholder="0.01" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Add Participant Address</label>
+                            <div style="display: flex; gap: 0.5rem;">
+                                <input type="text" class="form-input" id="participantAddress" placeholder="0x...">
+                                <button type="button" class="btn btn-secondary" id="addParticipantBtn">Add</button>
+                            </div>
+                        </div>
+
+                        <div class="participant-list" id="participantList"></div>
+
+                        <button type="submit" class="btn" id="submitExpenseBtn">
+                            Create Expense
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Debts Page -->
+            <div class="page" id="debts">
+                <div class="page-header">
+                    <h1 class="page-title">My Debts</h1>
+                    <p class="page-subtitle">People you owe money to</p>
+                </div>
+
+                <ul class="list" id="debtsList">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">✅</div>
+                        <p>No outstanding debts</p>
+                    </div>
+                </ul>
+            </div>
+
+            <!-- Activity Page -->
+            <div class="page" id="activity">
+                <div class="page-header">
+                    <h1 class="page-title">Activity</h1>
+                    <p class="page-subtitle">Your expense and payment history</p>
+                </div>
+
+                <div class="section">
+                    <h2 class="section-title">Expenses</h2>
+                    <ul class="list" id="expenseHistory">
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📝</div>
+                            <p>No expenses yet</p>
+                        </div>
+                    </ul>
+                </div>
+
+                <div class="section">
+                    <h2 class="section-title">Payments</h2>
+                    <ul class="list" id="paymentHistory">
+                        <div class="empty-state">
+                            <div class="empty-state-icon">💰</div>
+                            <p>No payments yet</p>
+                        </div>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Profile Page -->
+            <div class="page" id="profile">
+                <div class="page-header">
+                    <h1 class="page-title">Profile</h1>
+                    <p class="page-subtitle">Manage your account settings</p>
+                </div>
+
+                <div class="card" style="max-width: 600px;">
+                    <div class="form-group">
+                        <label class="form-label">Display Name</label>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <input type="text" class="form-input" id="displayName" placeholder="Enter your name">
+                            <button class="btn btn-secondary" id="saveNameBtn">Save</button>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Wallet Address</label>
+                        <div class="form-input" id="profileAddress" style="background: var(--bg-secondary);">
+                            Not connected
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">ETH Balance</label>
+                        <div class="form-input" id="profileBalance" style="background: var(--bg-secondary);">
+                            0 ETH
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Current Name</label>
+                        <div class="form-input" id="currentName" style="background: var(--bg-secondary);">
+                            Not set
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Payment Modal -->
+    <div class="modal" id="paymentModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">Pay Debt</h2>
+            </div>
+            <div>
+                <div class="form-group">
+                    <label class="form-label">Creditor</label>
+                    <div class="form-input" id="modalCreditor" style="background: var(--bg-secondary);"></div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Total Debt</label>
+                    <div class="form-input" id="modalTotalDebt" style="background: var(--bg-secondary);"></div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Payment Amount (ETH)</label>
+                    <input type="number" step="0.000001" class="form-input" id="paymentAmount" placeholder="0.01">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="cancelPaymentBtn">Cancel</button>
+                <button class="btn btn-success" id="confirmPaymentBtn">Confirm Payment</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============ Configuration ============
+        const CONTRACT_ADDRESS = "0x725953C3c400F76aaE4879DfE4Fd42351eA023c1"; // REPLACE WITH DEPLOYED CONTRACT
+
+        const CONTRACT_ABI = [
+            "function setName(string memory _name) external",
+            "function addExpense(string memory description, uint256 amount, address[] memory participants) external",
+            "function payDebt(address creditor) external payable",
+            "function getDebtBetween(address debtor, address creditor) external view returns (uint256)",
+            "function getMyDebts() external view returns (address[] memory creditors, uint256[] memory amounts)",
+            "function getMyCredits() external view returns (address[] memory debtors, uint256[] memory amounts)",
+            "function getExpenseCount() external view returns (uint256)",
+            "function getExpense(uint256 expenseId) external view returns (tuple(uint256 id, string description, address payer, uint256 amount, uint256 timestamp, address[] participants))",
+            "function names(address) external view returns (string)",
+            "function debts(address, address) external view returns (uint256)",
+            "event NameSet(address indexed user, string name)",
+            "event ExpenseAdded(uint256 indexed expenseId, address indexed payer, uint256 amount, string description, uint256 timestamp)",
+            "event DebtPaid(address indexed debtor, address indexed creditor, uint256 amount, uint256 remainingDebt)"
+        ];
+
+        // ============ State ============
+        let provider;
+        let signer;
+        let contract;
+        let currentAccount;
+        let participants = [];
+
+        // ============ Initialization ============
+        window.addEventListener('load', async () => {
+            initializeRouter();
+            setupEventListeners();
+
+            if (typeof window.ethereum !== 'undefined') {
+                await checkConnection();
+            }
+        });
+
+        async function checkConnection() {
+            try {
+                const accounts = await window.ethereum.request({ method: 'eth_accounts' });
+                if (accounts.length > 0) {
+                    await connectWallet();
+                }
+            } catch (error) {
+                console.error('Error checking connection:', error);
+            }
+        }
+
+        async function connectWallet() {
+            try {
+                if (!window.ethereum) {
+                    alert("MetaMask not detected. Install MetaMask.");
+                    return;
+                }
+
+                provider = new ethers.providers.Web3Provider(window.ethereum);
+                await provider.send("eth_requestAccounts", []);
+                signer = provider.getSigner();
+                currentAccount = await signer.getAddress();
+
+                const network = await provider.getNetwork();
+
+                if (network.chainId !== 11155111) {
+                    await window.ethereum.request({
+                        method: 'wallet_switchEthereumChain',
+                        params: [{ chainId: '0xaa36a7' }]
+                    });
+                }
+
+                contract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
+
+                await updateWalletUI();
+                await loadAllData();
+
+                showToast("Wallet connected successfully", "success");
+
+            } catch (error) {
+                console.error(error);
+                const errorMessage = error.message || error.toString();
+                showToast(`Failed: ${errorMessage.substring(0, 60)}`, "error");
+            }
+        }
+
+        async function updateWalletUI() {
+            const balance = await provider.getBalance(currentAccount);
+            const balanceInEth = ethers.utils.formatEther(balance);
+            const shortAddress = `${currentAccount.slice(0, 6)}...${currentAccount.slice(-4)}`;
+
+            document.getElementById('walletInfo').innerHTML = `
+                <div class="balance-badge">💰 ${parseFloat(balanceInEth).toFixed(4)} ETH</div>
+                <div class="wallet-address">${shortAddress}</div>
+            `;
+
+            document.getElementById('profileAddress').textContent = currentAccount;
+            document.getElementById('profileBalance').textContent = `${parseFloat(balanceInEth).toFixed(4)} ETH`;
+
+            // Load user name
+            const name = await contract.names(currentAccount);
+            document.getElementById('currentName').textContent = name || 'Not set';
+        }
+
+        function setupContractListeners() {
+            contract.on("ExpenseAdded", async () => {
+                showToast('New expense added', 'success');
+                await loadAllData();
+            });
+
+            contract.on("DebtPaid", async () => {
+                showToast('Payment successful', 'success');
+                await loadAllData();
+            });
+
+            contract.on("NameSet", async () => {
+                showToast('Name updated', 'success');
+                await loadAllData();
+            });
+        }
+
+        // ============ Data Loading ============
+        async function loadAllData() {
+            if (!contract || !currentAccount) return;
+
+            try {
+                await Promise.all([
+                    loadDashboardData(),
+                    loadDebts(),
+                    loadActivity()
+                ]);
+            } catch (error) {
+                console.error('Error loading data:', error);
+            }
+        }
+
+        async function loadDashboardData() {
+            try {
+                const [creditorsArray, owedAmounts] = await contract.getMyDebts();
+                const [debtorsArray, creditAmounts] = await contract.getMyCredits();
+
+                let totalOwed = ethers.BigNumber.from(0);
+                for (const amount of owedAmounts) {
+                    totalOwed = totalOwed.add(amount);
+                }
+
+                let totalCredit = ethers.BigNumber.from(0);
+                for (const amount of creditAmounts) {
+                    totalCredit = totalCredit.add(amount);
+                }
+
+                document.getElementById('totalOwed').textContent =
+                    `${parseFloat(ethers.utils.formatEther(totalOwed)).toFixed(6)} ETH`;
+                document.getElementById('totalCredit').textContent =
+                    `${parseFloat(ethers.utils.formatEther(totalCredit)).toFixed(6)} ETH`;
+                document.getElementById('activeDebts').textContent = creditorsArray.length;
+
+                await loadRecentActivity();
+            } catch (error) {
+                console.error('Error loading dashboard:', error);
+            }
+        }
+
+        async function loadRecentActivity() {
+            try {
+                const expenseCount = await contract.getExpenseCount();
+                const recentCount = Math.min(5, expenseCount.toNumber());
+
+                if (recentCount === 0) {
+                    document.getElementById('recentActivity').innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📭</div>
+                            <p>No recent activity</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                let html = '';
+                for (let i = expenseCount.toNumber() - 1; i >= expenseCount.toNumber() - recentCount; i--) {
+                    const expense = await contract.getExpense(i);
+                    const payerName = await getNameOrAddress(expense.payer);
+                    const date = new Date(expense.timestamp.toNumber() * 1000);
+
+                    html += `
+                        <li class="list-item">
+                            <div class="list-item-content">
+                                <div class="list-item-title">${expense.description}</div>
+                                <div class="list-item-subtitle">
+                                    Paid by ${payerName} • ${date.toLocaleDateString()}
+                                </div>
+                            </div>
+                            <div class="list-item-amount">
+                                ${parseFloat(ethers.utils.formatEther(expense.amount)).toFixed(6)} ETH
+                            </div>
+                        </li>
+                    `;
+                }
+
+                document.getElementById('recentActivity').innerHTML = html;
+            } catch (error) {
+                console.error('Error loading recent activity:', error);
+            }
+        }
+
+        async function loadDebts() {
+            try {
+                const [creditorsArray, amounts] = await contract.getMyDebts();
+
+                if (creditorsArray.length === 0) {
+                    document.getElementById('debtsList').innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">✅</div>
+                            <p>No outstanding debts</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                let html = '';
+                for (let i = 0; i < creditorsArray.length; i++) {
+                    const creditor = creditorsArray[i];
+                    const amount = amounts[i];
+                    const name = await getNameOrAddress(creditor);
+
+                    html += `
+                        <li class="list-item">
+                            <div class="list-item-content">
+                                <div class="list-item-title">${name}</div>
+                                <div class="list-item-subtitle">${creditor}</div>
+                            </div>
+                            <div class="list-item-amount danger">
+                                ${parseFloat(ethers.utils.formatEther(amount)).toFixed(6)} ETH
+                            </div>
+                            <button class="btn btn-success" onclick="openPaymentModal('${creditor}', '${amount}')">
+                                Pay
+                            </button>
+                        </li>
+                    `;
+                }
+
+                document.getElementById('debtsList').innerHTML = html;
+            } catch (error) {
+                console.error('Error loading debts:', error);
+            }
+        }
+
+        async function loadActivity() {
+            try {
+                const expenseCount = await contract.getExpenseCount();
+
+                if (expenseCount.toNumber() === 0) {
+                    document.getElementById('expenseHistory').innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📝</div>
+                            <p>No expenses yet</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                let html = '';
+                for (let i = expenseCount.toNumber() - 1; i >= 0; i--) {
+                    const expense = await contract.getExpense(i);
+                    const payerName = await getNameOrAddress(expense.payer);
+                    const date = new Date(expense.timestamp.toNumber() * 1000);
+
+                    html += `
+                        <li class="list-item">
+                            <div class="list-item-content">
+                                <div class="list-item-title">${expense.description}</div>
+                                <div class="list-item-subtitle">
+                                    Paid by ${payerName} • ${date.toLocaleDateString()} ${date.toLocaleTimeString()}
+                                    <br>Split among ${expense.participants.length} people
+                                </div>
+                            </div>
+                            <div>
+                                <div class="list-item-amount">
+                                    ${parseFloat(ethers.utils.formatEther(expense.amount)).toFixed(6)} ETH
+                                </div>
+                                ${expense.payer.toLowerCase() === currentAccount.toLowerCase() ?
+                            '<span class="badge success">You paid</span>' :
+                            '<span class="badge warning">Split</span>'}
+                            </div>
+                        </li>
+                    `;
+                }
+
+                document.getElementById('expenseHistory').innerHTML = html;
+            } catch (error) {
+                console.error('Error loading activity:', error);
+            }
+        }
+
+        async function getNameOrAddress(address) {
+            try {
+                const name = await contract.names(address);
+                if (name) return name;
+                return `${address.slice(0, 6)}...${address.slice(-4)}`;
+            } catch {
+                return `${address.slice(0, 6)}...${address.slice(-4)}`;
+            }
+        }
+
+        // ============ Expense Management ============
+        document.getElementById('addParticipantBtn').addEventListener('click', () => {
+            const addressInput = document.getElementById('participantAddress');
+            const address = addressInput.value.trim();
+
+            if (!ethers.utils.isAddress(address)) {
+                showToast('Invalid Ethereum address', 'error');
+                return;
+            }
+
+            if (participants.includes(address)) {
+                showToast('Participant already added', 'warning');
+                return;
+            }
+
+            participants.push(address);
+            updateParticipantList();
+            addressInput.value = '';
+            showToast('Participant added', 'success');
+        });
+
+        function updateParticipantList() {
+            const list = document.getElementById('participantList');
+
+            if (participants.length === 0) {
+                list.innerHTML = '<p style="color: var(--text-secondary); font-size: 0.875rem;">You (payer) will be automatically included</p>';
+                return;
+            }
+
+            let html = '<p style="color: var(--text-secondary); font-size: 0.875rem; margin-bottom: 0.5rem;">Participants:</p>';
+            html += `
+                <div class="participant-item">
+                    <span class="participant-address">${currentAccount} (You - Payer)</span>
+                </div>
+            `;
+
+            participants.forEach((addr, index) => {
+                html += `
+                    <div class="participant-item">
+                        <span class="participant-address">${addr}</span>
+                        <button class="remove-btn" onclick="removeParticipant(${index})">Remove</button>
+                    </div>
+                `;
+            });
+
+            list.innerHTML = html;
+        }
+
+        function removeParticipant(index) {
+            participants.splice(index, 1);
+            updateParticipantList();
+            showToast('Participant removed', 'success');
+        }
+
+        document.getElementById('expenseForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            if (!contract) {
+                showToast('Please connect wallet first', 'error');
+                return;
+            }
+
+            const description = document.getElementById('expenseDescription').value.trim();
+            const amount = document.getElementById('expenseAmount').value;
+
+            if (!description) {
+                showToast('Please enter a description', 'error');
+                return;
+            }
+
+            if (!amount || parseFloat(amount) <= 0) {
+                showToast('Please enter a valid amount', 'error');
+                return;
+            }
+
+            const allParticipants = [currentAccount, ...participants];
+            const amountWei = ethers.utils.parseEther(amount);
+
+            try {
+                const btn = document.getElementById('submitExpenseBtn');
+                btn.disabled = true;
+                btn.innerHTML = '<span class="loading"></span> Creating...';
+
+                const tx = await contract.addExpense(description, amountWei, allParticipants);
+                showToast('Transaction sent. Waiting for confirmation...', 'warning');
+
+                await tx.wait();
+
+                showToast('Expense created successfully!', 'success');
+
+                // Reset form
+                document.getElementById('expenseForm').reset();
+                participants = [];
+                updateParticipantList();
+
+                // Reload data
+                await loadAllData();
+            } catch (error) {
+                console.error('Error creating expense:', error);
+                showToast(error.message || 'Failed to create expense', 'error');
+            } finally {
+                const btn = document.getElementById('submitExpenseBtn');
+                btn.disabled = false;
+                btn.innerHTML = 'Create Expense';
+            }
+        });
+
+        // ============ Payment Management ============
+        function openPaymentModal(creditor, amount) {
+            const modal = document.getElementById('paymentModal');
+            document.getElementById('modalCreditor').textContent = creditor;
+            document.getElementById('modalTotalDebt').textContent =
+                `${parseFloat(ethers.utils.formatEther(amount)).toFixed(6)} ETH`;
+            document.getElementById('paymentAmount').value = ethers.utils.formatEther(amount);
+
+            modal.classList.add('active');
+            modal.dataset.creditor = creditor;
+            modal.dataset.maxAmount = amount;
+        }
+
+        document.getElementById('cancelPaymentBtn').addEventListener('click', () => {
+            document.getElementById('paymentModal').classList.remove('active');
+        });
+
+        document.getElementById('confirmPaymentBtn').addEventListener('click', async () => {
+            const modal = document.getElementById('paymentModal');
+            const creditor = modal.dataset.creditor;
+            const maxAmount = modal.dataset.maxAmount;
+            const paymentAmount = document.getElementById('paymentAmount').value;
+
+            if (!paymentAmount || parseFloat(paymentAmount) <= 0) {
+                showToast('Please enter a valid payment amount', 'error');
+                return;
+            }
+
+            const paymentWei = ethers.utils.parseEther(paymentAmount);
+
+            if (paymentWei.gt(ethers.BigNumber.from(maxAmount))) {
+                showToast('Payment exceeds debt amount', 'error');
+                return;
+            }
+
+            try {
+                const btn = document.getElementById('confirmPaymentBtn');
+                btn.disabled = true;
+                btn.innerHTML = '<span class="loading"></span> Processing...';
+
+                const tx = await contract.payDebt(creditor, { value: paymentWei });
+                showToast('Payment sent. Waiting for confirmation...', 'warning');
+
+                const receipt = await tx.wait();
+
+                showToast(`Payment successful! TX: ${receipt.transactionHash.slice(0, 10)}...`, 'success');
+
+                modal.classList.remove('active');
+                await loadAllData();
+            } catch (error) {
+                console.error('Payment error:', error);
+                showToast(error.message || 'Payment failed', 'error');
+            } finally {
+                const btn = document.getElementById('confirmPaymentBtn');
+                btn.disabled = false;
+                btn.innerHTML = 'Confirm Payment';
+            }
+        });
+
+        // ============ Profile Management ============
+        document.getElementById('saveNameBtn').addEventListener('click', async () => {
+            const name = document.getElementById('displayName').value.trim();
+
+            if (!name) {
+                showToast('Please enter a name', 'error');
+                return;
+            }
+
+            if (!contract) {
+                showToast('Please connect wallet first', 'error');
+                return;
+            }
+
+            try {
+                const btn = document.getElementById('saveNameBtn');
+                btn.disabled = true;
+                btn.innerHTML = '<span class="loading"></span>';
+
+                const tx = await contract.setName(name);
+                showToast('Setting name...', 'warning');
+
+                await tx.wait();
+
+                showToast('Name updated successfully!', 'success');
+                document.getElementById('currentName').textContent = name;
+                document.getElementById('displayName').value = '';
+            } catch (error) {
+                console.error('Error setting name:', error);
+                showToast(error.message || 'Failed to set name', 'error');
+            } finally {
+                const btn = document.getElementById('saveNameBtn');
+                btn.disabled = false;
+                btn.innerHTML = 'Save';
+            }
+        });
+
+        // ============ Router ============
+        function initializeRouter() {
+            const navLinks = document.querySelectorAll('.nav-link');
+
+            navLinks.forEach(link => {
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const page = link.dataset.page;
+                    navigateToPage(page);
+                });
+            });
+
+            window.addEventListener('hashchange', () => {
+                const hash = window.location.hash.slice(1) || 'dashboard';
+                navigateToPage(hash);
+            });
+
+            const initialPage = window.location.hash.slice(1) || 'dashboard';
+            navigateToPage(initialPage);
+        }
+
+        function navigateToPage(pageName) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+
+            const page = document.getElementById(pageName);
+            if (page) {
+                page.classList.add('active');
+                const navLink = document.querySelector(`[data-page="${pageName}"]`);
+                if (navLink) navLink.classList.add('active');
+                window.location.hash = pageName;
+            }
+        }
+
+        // ============ Event Listeners ============
+        function setupEventListeners() {
+            document.getElementById('connectBtn').addEventListener('click', connectWallet);
+        }
+
+        // ============ Utilities ============
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.animation = 'slideIn 0.3s reverse';
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        // Initialize participant list on page load
+        updateParticipantList();
+    </script>
+</body>
+
+</html>
